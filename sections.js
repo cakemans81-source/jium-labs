@@ -101,7 +101,7 @@ const HERO = {
       </div>
       <div class="marquee" aria-hidden="true">
         <div class="marquee__track">
-          ${["견적온 / 3D CAD 자동견적", "세일정밀산업 / 5축 정밀가공", "CAD Studio / 웹 3D 뷰어", "와이즈디자인 / 부천 플라스틱·AL CNC", "OrderFlow / 발주 파이프라인", "(주)이루 / 자동차 시트 시제품", "— JIUM LABS 2026"].concat(["견적온 / 3D CAD 자동견적", "세일정밀산업 / 5축 정밀가공", "CAD Studio / 웹 3D 뷰어", "와이즈디자인 / 부천 플라스틱·AL CNC", "OrderFlow / 발주 파이프라인", "(주)이루 / 자동차 시트 시제품", "— JIUM LABS 2026"]).map(t => `<span class="marquee__item">${t}</span>`).join("")}
+          ${["견적온 / 3D CAD 자동견적", "세일정밀산업 / 5축 정밀가공", "TalkSync / AI 음성 통역", "와이즈디자인 / 부천 플라스틱·AL CNC", "OrderFlow / 발주 파이프라인", "(주)이루 / 자동차 시트 시제품", "— JIUM LABS 2026"].concat(["견적온 / 3D CAD 자동견적", "세일정밀산업 / 5축 정밀가공", "TalkSync / AI 음성 통역", "와이즈디자인 / 부천 플라스틱·AL CNC", "OrderFlow / 발주 파이프라인", "(주)이루 / 자동차 시트 시제품", "— JIUM LABS 2026"]).map(t => `<span class="marquee__item">${t}</span>`).join("")}
         </div>
       </div>
     </section>
@@ -269,21 +269,21 @@ const PROJECTS_SAAS = [
   },
   {
     n: "02",
-    name: "CAD Studio",
-    domain: null,
+    name: "TalkSync",
+    domain: "talksync-nu.vercel.app",
     category: "saas",
-    catBadge: "[ B2B SAAS · 3D 뷰어 ]",
-    status: "beta",
-    statusLabel: "베타",
-    tagline: "웹 브라우저 무설치 3D CAD 뷰어 & 측정 도구",
-    desc: "별도 소프트웨어 설치 없이 브라우저에서 3D 도면을 열고 다각도 회전, 치수 측정, 단면 분석을 실시간으로 수행합니다.",
+    catBadge: "[ AI · 음성 통역 ]",
+    status: "live",
+    statusLabel: "운영 중",
+    tagline: "회의 음성을 실시간으로 양방향 통역하고 자막으로 표시",
+    desc: "해외 회의에서 상대방의 말을 실시간으로 통역하고 자막으로 표시합니다.",
     accent: "#06B6D4",
     desktop: {
-      url: "cadstudio.jiumlabs.com",
-      img: "assets/portfolio/cadstudio-pc.png"
+      url: "talksync-nu.vercel.app",
+      img: "assets/portfolio/talksync-pc.png"
     },
     mobile: {
-      img: "assets/portfolio/cadstudio-mob.png"
+      img: "assets/portfolio/talksync-mob.png"
     }
   },
   {
