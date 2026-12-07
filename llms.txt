@@ -30,7 +30,6 @@
 
 ## 문의 및 협업 안내
 - 웹사이트 외주 제작 및 SaaS 제휴/협업 문의: [jiumlabs@jiumlabs.com](mailto:jiumlabs@jiumlabs.com)
-- 사용자 의견 및 기능 제안: [JIUM LABS 피드백 보드](https://jiumlabs.com/feedback.html)
 
 ## 전체 문서
 - [llms-full.txt](https://jiumlabs.com/llms-full.txt): 상세 제품 스펙, FAQ 전문, 아키텍처 배경이 포함된 전체 컨텍스트 문서

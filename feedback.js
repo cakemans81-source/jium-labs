@@ -30,16 +30,6 @@
     console.warn("[JIUM] Supabase not configured. Set window.JIUM_CONFIG in config.js");
   }
 
-  // 익명 투표자 ID (브라우저별 식별, 중복투표 방지용)
-  const VOTER_KEY = "jium_voter_id_v1";
-  let voterId = null;
-  try { voterId = localStorage.getItem(VOTER_KEY); } catch { /* session-memory actor fallback */ }
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(voterId || "")) {
-    voterId = "v" + (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
-    try { localStorage.setItem(VOTER_KEY, voterId); } catch { /* session-memory actor fallback */ }
-  }
-
-  // ---- state
   let items = [];
   const PAGE_SIZE = 20;
   let nextOffset = 0;
@@ -48,33 +38,10 @@
   let loadMoreState = "idle";
   const stats = { total: null, progress: null, done: null, open: null };
   let statsGeneration = 0;
-  const myVotes = new Map(); // Edge vote.state only; never a local authorization source
-  const voteStates = new Map();
-  const voteHydrationQueue = [];
-  const queuedVoteIds = new Set();
-  let activeVoteHydrations = 0;
-  let feedbackGeneration = 0;
-  const edgeUrl = cfg.SUPABASE_URL ? `${cfg.SUPABASE_URL}/functions/v1/feedback-write` : "";
-  let writePromise = null;
   let listState = "loading";
   const commentStates = new Map();
-  async function edge(action, payload) {
-    if (!edgeUrl) throw Object.assign(new Error("unavailable"), { kind: "unavailable" });
-    const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 15000);
-    try {
-      const res = await fetch(edgeUrl, { method: "POST", headers: { apikey: cfg.SUPABASE_ANON_KEY, "content-type": "application/json" }, body: JSON.stringify({ action, actor_id: voterId, payload }), signal: controller.signal });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw Object.assign(new Error("edge_request_failed"), { kind: res.status === 429 ? "rate" : res.status === 400 ? "validation" : "unavailable", retryAfter: res.headers.get("retry-after") });
-      return data;
-    } catch (error) {
-      if (error && error.name === "AbortError") throw Object.assign(new Error("timeout"), { kind: "timeout" });
-      throw error;
-    } finally { clearTimeout(timer); }
-  }
-  let commentsCache = {}; // { feedback_id: [comments] } — 펼친 적 있는 댓글 캐시
-  const commentDrafts = new Map();
+  let commentsCache = Object.create(null); // { feedback_id: [comments] } — 펼친 적 있는 댓글 캐시
   let openThreads = new Set(); // 현재 펼쳐진 댓글 영역
-  const cardElements = new Map();
   const cardControls = new Map();
   let filter = { project: "all", status: "all" };
   let sort = "votes";
@@ -84,34 +51,6 @@
   const PROJECT_KEYS = new Set(Object.keys(PROJECTS));
   const STATUS_KEYS = new Set(Object.keys(STATUS));
   const TYPE_KEYS = new Set(Object.keys(TYPES));
-
-  function writeErrorMessage(error) {
-    if (error && error.kind === "rate") return "요청이 많습니다. 잠시 후 다시 시도해주세요.";
-    if (error && error.kind === "timeout") return "요청 시간이 초과되었습니다. 잠시 후 다시 시도해주세요.";
-    if (error && error.kind === "validation") return "입력 내용을 확인한 뒤 다시 시도해주세요.";
-    return "현재 서비스를 이용할 수 없습니다. 잠시 후 다시 시도해주세요.";
-  }
-  function setWriteBusy(active) {
-    [document.getElementById("fb-list"), document.getElementById("fb-form"), document.getElementById("fb-modal")]
-      .forEach(node => node && node.setAttribute("aria-busy", String(active)));
-    document.querySelectorAll(".fb-vote, .fb-thread__submit, #fb-form button[type=submit], #fb-modal [data-close]")
-      .forEach(control => {
-        if (control.classList.contains("fb-vote")) {
-          const state = voteStates.get(control.dataset.id);
-          control.disabled = active || !state || state === "loading";
-        } else control.disabled = active;
-      });
-  }
-  function runWrite(operation) {
-    if (writePromise) return null;
-    const pending = (async () => {
-      setWriteBusy(true);
-      try { return await operation(); }
-      finally { setWriteBusy(false); writePromise = null; }
-    })();
-    writePromise = pending;
-    return pending;
-  }
 
   function el(tag, { className, text, attrs } = {}, children = []) {
     const node = document.createElement(tag);
@@ -188,8 +127,7 @@
   }
   async function loadAll() {
     listState = "loading";
-    feedbackGeneration += 1;
-    nextOffset = 0; hasMore = false; loadMoreState = "idle"; items = []; myVotes.clear(); voteStates.clear();
+    nextOffset = 0; hasMore = false; loadMoreState = "idle"; items = [];
     if (!supabase) { listState = "error"; return []; }
     const { data: rows, error } = await supabase
       .from("feedback")
@@ -257,10 +195,6 @@
     } catch { /* retain safe previous stats */ }
   }
 
-  async function insertItem(item) {
-    return edge("feedback.create", { project: item.project, type: item.type, title: item.title, body: item.body, author: item.author });
-  }
-
   async function loadComments(feedbackId) {
     commentStates.set(feedbackId, "loading");
     if (!supabase) { commentsCache[feedbackId] = []; commentStates.set(feedbackId, "error"); return []; }
@@ -276,102 +210,6 @@
     return commentsCache[feedbackId];
   }
 
-  async function insertComment(feedbackId, author, body) {
-    const data = await edge("comment.create", { feedback_id: feedbackId, author: author || "익명", body });
-    // 캐시와 카드의 카운트도 즉시 갱신 (트리거가 DB.comments 갱신은 처리)
-    if (!commentsCache[feedbackId]) commentsCache[feedbackId] = [];
-    const comment = normalizeComment(data, feedbackId);
-    if (!comment) { console.warn("[JIUM] Ignored invalid created comment"); return null; }
-    commentsCache[feedbackId].push(comment);
-    const item = items.find(x => x.id === feedbackId);
-    if (item) item.comments = (item.comments || 0) + 1;
-    return comment;
-  }
-
-  function normalizeVoteState(data, feedbackId) {
-    if (!data || typeof data !== "object" || data.feedback_id !== feedbackId || typeof data.voted !== "boolean" ||
-        !Number.isFinite(data.votes) || !Number.isInteger(data.votes) || data.votes < 0) return null;
-    return { feedbackId, voted: data.voted, votes: data.votes };
-  }
-  async function getVoteState(id) {
-    const state = normalizeVoteState(await edge("vote.state", { feedback_id: id }), id);
-    if (!state) throw Object.assign(new Error("invalid_vote_state"), { kind: "unavailable" });
-    return state;
-  }
-  function applyVoteState(id, state, availability) {
-    const controls = cardControls.get(id);
-    if (!controls) return;
-    const { vote, voteCount } = controls;
-    if (state) {
-      voteCount.textContent = String(state.votes);
-      vote.classList.toggle("is-on", state.voted);
-      vote.setAttribute("aria-pressed", String(state.voted));
-    } else vote.removeAttribute("aria-pressed");
-    const unknown = availability === "loading";
-    vote.disabled = unknown || !!writePromise;
-    vote.setAttribute("aria-busy", String(unknown));
-    vote.setAttribute("aria-label", unknown ? "추천 상태를 확인하는 중" : availability === "error" ? "추천 상태를 확인할 수 없습니다. 다시 시도하려면 추천" : "추천");
-  }
-  function reorderVisibleCardNodes() {
-    if (sort !== "votes") return;
-    const list = document.getElementById("fb-list");
-    visible().forEach(item => {
-      const card = cardElements.get(item.id);
-      if (card) list.append(card);
-    });
-  }
-  function pumpVoteHydration() {
-    while (activeVoteHydrations < 4 && voteHydrationQueue.length) {
-      const task = voteHydrationQueue.shift();
-      activeVoteHydrations += 1;
-      void hydrateVoteState(task).finally(() => {
-        activeVoteHydrations -= 1;
-        queuedVoteIds.delete(task.key);
-        pumpVoteHydration();
-        if (!activeVoteHydrations && !voteHydrationQueue.length) reorderVisibleCardNodes();
-      });
-    }
-  }
-  async function hydrateVoteState(task) {
-    const item = items.find(candidate => candidate.id === task.id);
-    if (!item || task.generation !== feedbackGeneration) return;
-    try {
-      const state = await getVoteState(task.id);
-      if (task.generation !== feedbackGeneration || !items.includes(item)) return;
-      myVotes.set(task.id, state.voted);
-      item.votes = state.votes;
-      voteStates.set(task.id, "ready");
-      applyVoteState(task.id, state, "ready");
-    } catch {
-      if (task.generation !== feedbackGeneration) return;
-      voteStates.set(task.id, "error");
-      applyVoteState(task.id, null, "error");
-    }
-  }
-  function enqueueVoteHydration(loadedItems) {
-    loadedItems.forEach(item => {
-      const key = `${feedbackGeneration}:${item.id}`;
-      if (!SAFE_ID.test(item.id) || queuedVoteIds.has(key) || voteStates.has(item.id)) return;
-      queuedVoteIds.add(key);
-      voteStates.set(item.id, "loading");
-      applyVoteState(item.id, null, "loading");
-      voteHydrationQueue.push({ id: item.id, generation: feedbackGeneration, key });
-    });
-    pumpVoteHydration();
-  }
-  async function toggleVote(id) {
-    const item = items.find(x => x.id === id);
-    if (!item || !SAFE_ID.test(id)) return false;
-    const before = await getVoteState(id);
-    const after = normalizeVoteState(await edge("vote.set", { feedback_id: id, desired: !before.voted }), id);
-    if (!after) throw Object.assign(new Error("invalid_vote_result"), { kind: "unavailable" });
-    item.votes = after.votes;
-    myVotes.set(id, after.voted);
-    voteStates.set(id, "ready");
-    return after;
-  }
-
-  // ---- view
   function visible() {
     return items
       .filter(it => filter.project === "all" || it.project === filter.project)
@@ -408,10 +246,9 @@
     const statusMessage = document.getElementById("fb-status");
     const loadMoreButton = document.getElementById("fb-load-more");
     const data = visible();
-    cardElements.clear();
     cardControls.clear();
     list.replaceChildren(...data.map(card));
-    list.setAttribute("aria-busy", String(listState === "loading" || !!writePromise));
+    list.setAttribute("aria-busy", String(listState === "loading"));
     const filteredEmpty = listState === "ready" && data.length === 0;
     empty.hidden = listState === "ready" && !filteredEmpty;
     emptyMessage.textContent = listState === "loading" ? "피드백을 불러오는 중입니다." :
@@ -425,7 +262,6 @@
       loadMoreState === "error" ? "피드백을 더 불러올 수 없습니다. 다시 시도해주세요." : "";
 
     renderStats();
-    if (writePromise) setWriteBusy(true);
     restoreFocus(focusReference);
   }
 
@@ -433,32 +269,7 @@
     const p = PROJECTS[it.project];
     const s = STATUS[it.status];
     const t = TYPES[it.type];
-    const voteState = voteStates.get(it.id);
-    const voteUnknown = !voteState || voteState === "loading";
-    const voted = myVotes.get(it.id) === true;
-    const voteCount = el("strong", { text: String(it.votes) });
-    const voteAttrs = { type: "button", "aria-label": voteState === "error" ? "추천 상태를 확인할 수 없습니다. 다시 시도하려면 추천" : voteUnknown ? "추천 상태를 확인하는 중" : "추천", "aria-busy": String(voteUnknown) };
-    if (voteState === "ready") voteAttrs["aria-pressed"] = String(voted);
-    const vote = feedbackIdFor(el("button", { className: `fb-vote${voted ? " is-on" : ""}`, attrs: voteAttrs }, [
-      el("span", { text: "▲", attrs: { "aria-hidden": "true" } }), voteCount,
-    ]), it.id);
-    vote.disabled = voteUnknown || !!writePromise;
-    vote.addEventListener("click", async () => {
-      const focusReference = { feedbackId: it.id, controlKind: "vote" };
-      const originalActive = document.activeElement;
-      const write = runWrite(() => toggleVote(it.id));
-      if (!write) return;
-      try {
-        const state = await write;
-        if (state) {
-          applyVoteState(it.id, state, "ready");
-          reorderVisibleCardNodes();
-          if (originalActive === vote && (document.activeElement === vote || document.activeElement === document.body)) restoreFocus(focusReference);
-        }
-      }
-      catch (error) { alert(writeErrorMessage(error)); }
-    });
-
+    const vote = el("span", { className: "fb-vote", text: "추천 " + it.votes });
     const project = el("span", { className: "fb-proj" }, [el("span", { className: "fb-proj__dot" }), document.createTextNode(p.name)]);
     project.style.setProperty("--c", p.color);
     const top = el("div", { className: "fb-card__top" }, [
@@ -497,19 +308,18 @@
       el("span", { text: it.author }), el("span", { className: "fb-dot", text: "·" }),
       el("span", { text: fmtDate(it.date) }), el("span", { className: "fb-dot", text: "·" }), comments,
     ]));
-    cardControls.set(it.id, { vote, voteCount, comments });
-    if (openThreads.has(it.id)) main.append(thread(it, cardControls.get(it.id)));
+    cardControls.set(it.id, { comments });
+    if (openThreads.has(it.id)) main.append(thread(it));
     const cardElement = feedbackIdFor(el("article", { className: "fb-card" }, [vote, main]), it.id);
-    cardElements.set(it.id, cardElement);
     return cardElement;
   }
 
-  function thread(it, controls) {
+  function thread(it) {
     const list = commentsCache[it.id];
     const threadList = el("div", { className: "fb-thread__list" });
     if (commentStates.get(it.id) === "loading" || !list) threadList.append(el("div", { className: "fb-thread__loading mono", text: "불러오는 중…" }));
     else if (commentStates.get(it.id) === "error") threadList.append(el("div", { className: "fb-thread__empty mono", text: "댓글을 불러올 수 없습니다. 잠시 후 다시 시도해주세요." }));
-    else if (!list.length) threadList.append(el("div", { className: "fb-thread__empty mono", text: "첫 댓글을 남겨보세요." }));
+    else if (!list.length) threadList.append(el("div", { className: "fb-thread__empty mono", text: "등록된 댓글이 없습니다." }));
     else list.forEach(comment => threadList.append(el("div", { className: "fb-comment" }, [
       el("div", { className: "fb-comment__head" }, [
         el("span", { className: "fb-comment__author", text: comment.author }),
@@ -518,41 +328,9 @@
       ]),
       el("div", { className: "fb-comment__body", text: comment.body }),
     ])));
-    const author = el("input", { className: "fb-thread__author", attrs: { type: "text", name: "author", placeholder: "이름 (선택)", maxlength: "20" } });
-    const body = el("textarea", { className: "fb-thread__body", attrs: { name: "body", placeholder: "댓글을 남겨주세요…", rows: "2", maxlength: "500", required: "" } });
-    const draft = commentDrafts.get(it.id) || { author: "", body: "" };
-    author.value = draft.author;
-    body.value = draft.body;
-    const syncDraft = () => {
-      if (SAFE_ID.test(it.id)) commentDrafts.set(it.id, { author: author.value.slice(0, 20), body: body.value.slice(0, 500) });
-    };
-    author.addEventListener("input", syncDraft);
-    body.addEventListener("input", syncDraft);
-    const submit = el("button", { className: "fb-thread__submit", text: "등록", attrs: { type: "submit" } });
-    submit.disabled = !!writePromise;
-    controls.author = author;
-    controls.body = body;
-    controls.commentSubmit = submit;
-    const form = feedbackIdFor(el("form", { className: "fb-thread__form" }, [author, body, submit]), it.id);
-    form.addEventListener("submit", async event => {
-      event.preventDefault();
-      const commentBody = body.value.trim();
-      if (!commentBody) return;
-      const write = runWrite(() => insertComment(it.id, author.value.trim(), commentBody));
-      if (!write) return;
-      try {
-        if (await write) {
-          commentDrafts.delete(it.id);
-          body.value = "";
-          commentStates.set(it.id, "ready");
-          render({ feedbackId: it.id, controlKind: "body" });
-        }
-      } catch (error) { alert(writeErrorMessage(error)); }
-    });
-    return feedbackIdFor(el("div", { className: "fb-thread" }, [threadList, form]), it.id);
+    return feedbackIdFor(el("div", { className: "fb-thread" }, [threadList]), it.id);
   }
 
-  // ---- filters / sort
   document.querySelectorAll("[data-filter]").forEach(el => {
     el.addEventListener("click", () => {
       const k = el.dataset.filter, v = el.dataset.value;
@@ -570,107 +348,18 @@
     const request = loadMore();
     render({ controlKind: "loadMore" });
     try {
-      const loaded = await request;
+      await request;
       render({ controlKind: "loadMore" });
-      if (loaded.length) enqueueVoteHydration(loaded);
     } catch {
       render({ controlKind: "loadMore" });
     }
   });
 
-  // ---- modal
-  const modal = document.getElementById("fb-modal");
-  const feedbackForm = document.getElementById("fb-form");
-  let modalOpener = null;
-  function modalFocusable() {
-    return Array.from(modal.querySelectorAll("button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href]"))
-      .filter(node => !node.hidden && node.getAttribute("aria-hidden") !== "true");
-  }
-  function handleModalKeydown(event) {
-    if (event.key === "Escape") { event.preventDefault(); closeModal(); return; }
-    if (event.key !== "Tab") return;
-    const nodes = modalFocusable();
-    if (!nodes.length) { event.preventDefault(); return; }
-    const first = nodes[0], last = nodes[nodes.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-  }
-  function openModal(opener) {
-    if (modal.getAttribute("aria-hidden") === "false") return;
-    modalOpener = opener instanceof HTMLElement ? opener : document.activeElement;
-    const sel = document.getElementById("f-project");
-    if (filter.project && filter.project !== "all" && Array.from(sel.options).some(option => option.value === filter.project)) {
-      sel.value = filter.project;
-    }
-    modal.setAttribute("aria-hidden", "false");
-    document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", handleModalKeydown);
-    setTimeout(() => document.getElementById("f-title").focus(), 50);
-  }
-  function closeModal() {
-    if (writePromise) return;
-    modal.setAttribute("aria-hidden", "true");
-    document.body.style.overflow = "";
-    feedbackForm.reset();
-    document.removeEventListener("keydown", handleModalKeydown);
-    if (modalOpener && modalOpener.isConnected) modalOpener.focus();
-    modalOpener = null;
-  }
-  document.getElementById("open-new").addEventListener("click", (e) => { e.preventDefault(); openModal(e.currentTarget); });
-  document.getElementById("open-new-2").addEventListener("click", (e) => openModal(e.currentTarget));
-  modal.querySelectorAll("[data-close]").forEach(el => el.addEventListener("click", closeModal));
-
-  feedbackForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const project = document.getElementById("f-project").value;
-    const type = (document.querySelector("input[name=type]:checked") || {}).value || "feature";
-    const title = document.getElementById("f-title").value.trim();
-    const body = document.getElementById("f-body").value.trim();
-    const author = document.getElementById("f-name").value.trim() || "익명";
-    if (!title || !body) return;
-
-    const item = {
-      id: "u" + Date.now().toString(36),
-      project, type, status: "open",
-      title, body, author, date: new Date().toISOString(),
-      votes: 1, comments: 0, tags: [],
-    };
-
-    const write = runWrite(() => insertItem(item));
-    if (!write) return;
-    let created;
-    try { created = await write; }
-    catch (error) { alert(writeErrorMessage(error)); return; }
-
-    const createdItem = normalizeFeedback({ ...item, ...created });
-    if (!createdItem || typeof created.voted !== "boolean") {
-      console.warn("[JIUM] Ignored invalid created feedback");
-      alert("저장 결과를 확인할 수 없습니다. 새로고침 후 확인해주세요.");
-      return;
-    }
-    items.unshift(createdItem);
-    myVotes.set(createdItem.id, created.voted);
-    voteStates.set(createdItem.id, "ready");
-    void loadStats();
-    closeModal();
-
-    filter = { project: "all", status: "all" };
-    document.querySelectorAll("[data-filter]").forEach(b => b.classList.toggle("is-on", b.dataset.value === "all"));
-    sort = "recent";
-    document.getElementById("sort").value = "recent";
-    render();
-    const newCard = cardElements.get(createdItem.id);
-    if (newCard) { newCard.classList.add("is-new"); newCard.scrollIntoView({behavior: "smooth", block: "center"}); }
-
-  });
-
-  // ---- init
   (async function init() {
     void loadStats();
     const initialLoad = loadAll();
     render();
-    const loaded = await initialLoad;
+    await initialLoad;
     render();
-    if (loaded.length) enqueueVoteHydration(loaded);
   })();
 })();

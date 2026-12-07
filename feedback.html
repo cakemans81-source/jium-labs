@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>베타 피드백 보드 — JIUM LABS (지음랩스)</title>
-<meta name="description" content="JIUM LABS 제품에 대한 사용자 피드백을 수집하고 기능 개선 및 개발 진행 상태를 투명하게 공유하는 베타 피드백 보드입니다." />
+<meta name="description" content="기존에 접수된 제품 의견과 처리 상태를 조회할 수 있습니다." />
 <meta name="keywords" content="지음랩스, JIUM LABS, 피드백 보드, 견적온, 사용자 의견, 기능 제안, 버그 리포트" />
 <meta name="author" content="JIUM LABS" />
 <meta name="robots" content="index, follow" />
@@ -18,7 +18,7 @@
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="JIUM LABS (지음랩스)" />
 <meta property="og:title" content="베타 피드백 보드 — JIUM LABS (지음랩스)" />
-<meta property="og:description" content="의견을 남기고 처리 상태를 투명하게 확인하세요. JIUM LABS 제품 사용자 피드백 보드." />
+<meta property="og:description" content="기존에 접수된 제품 의견과 처리 상태를 조회할 수 있습니다." />
 <meta property="og:url" content="https://jiumlabs.com/feedback.html" />
 <meta property="og:image" content="https://jiumlabs.com/assets/og-card.jpg" />
 <meta property="og:image:width" content="1200" />
@@ -28,7 +28,7 @@
 <!-- Twitter Cards -->
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="베타 피드백 보드 — JIUM LABS (지음랩스)" />
-<meta name="twitter:description" content="의견을 남기고 제품 개선 과정을 확인하세요." />
+<meta name="twitter:description" content="기존에 접수된 제품 의견과 처리 상태를 조회할 수 있습니다." />
 <meta name="twitter:image" content="https://jiumlabs.com/assets/og-card.jpg" />
 
 <!-- Fonts & CSS -->
@@ -51,7 +51,7 @@
       "@id": "https://jiumlabs.com/feedback.html#webpage",
       "url": "https://jiumlabs.com/feedback.html",
       "name": "JIUM LABS 베타 피드백 보드",
-      "description": "JIUM LABS 제품에 대한 사용자 피드백을 수집하고 기능 개선 및 개발 진행 상태를 투명하게 공유하는 베타 피드백 보드입니다.",
+      "description": "기존에 접수된 제품 의견과 처리 상태를 조회할 수 있습니다.",
       "inLanguage": "ko-KR",
       "isPartOf": {
         "@type": "WebSite",
@@ -104,7 +104,7 @@
       </nav>
       <div class="nav__actions">
         <a class="btn btn--ghost" href="index.html#projects">프로젝트 보기</a>
-        <a class="btn btn--primary" href="#new" id="open-new">새 피드백 작성 <span aria-hidden="true">→</span></a>
+
       </div>
     </div>
   </header>
@@ -113,8 +113,8 @@
     <section class="fb-hero section--flush">
       <div class="container">
         <span class="eyebrow">베타 피드백 보드</span>
-        <h1 class="fb-hero__h1">남겨주신 의견을<br/><em>제품 개선에 참고합니다.</em></h1>
-        <p class="fb-hero__p">JIUM LABS 제품에 대한 의견을 남기고, 보드에 공개된 항목의 처리 상태를 확인할 수 있습니다.</p>
+        <h1 class="fb-hero__h1">제품 피드백 기록</h1>
+        <p class="fb-hero__p">기존에 접수된 제품 의견과 처리 상태를 조회할 수 있습니다.</p>
         <div class="fb-hero__stats">
           <div><span class="mono fb-hero__k">총 피드백</span><strong id="stat-total">—</strong></div>
           <div><span class="mono fb-hero__k">진행 중</span><strong id="stat-progress">—</strong></div>
@@ -160,71 +160,7 @@
       </div>
     </section>
 
-    <section class="fb-cta">
-      <div class="container fb-cta__inner">
-        <div>
-          <span class="eyebrow">참여하기</span>
-          <h2>당신의 의견을<br/>제품 개선에 참고합니다.</h2>
-          <p>버그, 개선 제안, 새 기능 아이디어를 남겨주세요. 보드에 공개된 항목의 처리 상태를 확인할 수 있습니다.</p>
-        </div>
-        <button class="btn btn--accent btn--lg" id="open-new-2">새 피드백 작성 <span aria-hidden="true">→</span></button>
-      </div>
-    </section>
   </main>
-
-  <!-- NEW FEEDBACK MODAL -->
-  <div class="fb-modal" id="fb-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="fb-modal-title">
-    <div class="fb-modal__backdrop" data-close></div>
-    <div class="fb-modal__panel">
-      <header class="fb-modal__head">
-        <div>
-          <span class="eyebrow">새 피드백</span>
-          <h2 id="fb-modal-title">의견을 남겨주세요</h2>
-        </div>
-        <button class="fb-modal__close" data-close aria-label="닫기">×</button>
-      </header>
-      <form class="fb-form" id="fb-form">
-        <div class="fb-field">
-          <label for="f-project" class="mono">프로젝트</label>
-          <select id="f-project" required>
-            <option value="threadr">견적온</option>
-            <option value="loomi">Loomi</option>
-            <option value="stackbench">Stackbench · 기존 분류</option>
-            <option value="notedeck">Notedeck</option>
-            <option value="general">스튜디오 전반</option>
-          </select>
-        </div>
-        <div class="fb-field">
-          <label for="f-type" class="mono">유형</label>
-          <div class="fb-radio">
-            <label><input type="radio" name="type" value="bug" /> 버그</label>
-            <label><input type="radio" name="type" value="feature" checked /> 기능 제안</label>
-            <label><input type="radio" name="type" value="improve" /> 개선</label>
-            <label><input type="radio" name="type" value="other" /> 기타</label>
-          </div>
-        </div>
-        <div class="fb-field">
-          <label for="f-title" class="mono">제목</label>
-          <input id="f-title" type="text" required maxlength="80" placeholder="예: 받은편지함에서 다중 선택으로 일괄 답장하기" />
-        </div>
-        <div class="fb-field">
-          <label for="f-body" class="mono">상세 내용</label>
-          <textarea id="f-body" rows="6" required maxlength="800" placeholder="현재 동작, 기대한 동작, 재현 방법, 또는 제안의 배경을 적어주세요."></textarea>
-        </div>
-        <div class="fb-field">
-          <label for="f-name" class="mono">표시 이름 <span class="fb-opt">(선택)</span></label>
-          <input id="f-name" type="text" maxlength="24" placeholder="익명" />
-        </div>
-        <div class="fb-form__foot">
-          <p class="fb-form__fine">제출하면 보드에 공개적으로 표시됩니다. 민감한 정보는 jiumlabs@jiumlabs.com 로 보내주세요.</p>
-          <div class="fb-form__actions">
-            <button type="button" class="btn btn--outline" data-close>취소</button>
-            <button type="submit" class="btn btn--accent">제출 <span aria-hidden="true">→</span></button>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
 
   <footer class="footer">
     <div class="container footer__inner">
@@ -280,6 +216,6 @@
   <script src="tweaks.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.4/dist/umd/supabase.min.js" integrity="sha384-yiVMs0R/Jyz7OhoXa/DsEMUSBLjEhr/QJta2ONO+zB6I8/GmNg/7AUFrZmAJV7KV" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="config.js"></script>
-  <script src="feedback.js"></script>
+  <script src="feedback.js?v=archive1"></script>
 </body>
 </html>
