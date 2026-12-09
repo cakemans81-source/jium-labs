@@ -126,6 +126,16 @@ a:hover { color: #546a24; }
 .install-details > div:first-child { padding-top: 0; }
 .install-details dt { color: var(--secondary); font-size: 14px; }
 .install-details dd { margin: 0; line-height: 1.55; }
+.guide-section { border-top: 0; }
+.setup-steps { margin: 0; padding-inline-start: 1.6em; }
+.setup-steps li { padding-left: .35em; line-height: 1.65; }
+.setup-steps li + li { margin-top: 1em; }
+.setup-steps strong { display: block; }
+.transcript-example { margin: 24px 0 0; }
+.transcript-example img { display: block; max-width: 100%; height: auto; border: 1px solid var(--rule); }
+.transcript-example figcaption { margin-top: 8px; color: var(--secondary); font-size: .875rem; }
+.install code { overflow-wrap: anywhere; font-size: .9em; }
+.install small { display: inline-block; color: var(--secondary); }
 .pack-size { white-space: nowrap; }
 .site-footer { justify-content: space-between; gap: 16px; padding-block: 32px 42px; }
 .footer-links { gap: 12px 24px; flex-wrap: wrap; font-size: 14px; }
