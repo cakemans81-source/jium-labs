@@ -8,7 +8,7 @@
 .catalog .platform { margin-top: 20px; color: var(--secondary); font-size: .85rem; }
 .catalog .availability { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: .88rem; color: var(--secondary); }
 .talk-art, .viewer-art { width: 100%; aspect-ratio: 2.2; height: auto; display: block; }
-.talk-art { object-fit: cover; }
+.talk-art { object-fit: contain; background: #f0f0ec; border: 1px solid var(--rule); }
 .viewer-art { display: flex; align-items: center; justify-content: center; gap: 5%; background-color: #263b37; background-image: linear-gradient(#ffffff0c 1px,transparent 1px),linear-gradient(90deg,#ffffff0c 1px,transparent 1px); background-size: 22px 22px; color: #ebeee2; font: 600 clamp(38px,6vw,100px)/1 Arial,sans-serif; letter-spacing: -.07em; }
 .viewer-art i { font-size: .52em; font-style: normal; font-weight: 400; color: #bed5ab; }
 .site-header nav [aria-current] { text-decoration: underline; text-underline-offset: 5px; }
